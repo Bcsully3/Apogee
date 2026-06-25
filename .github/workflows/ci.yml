@@ -77,11 +77,30 @@ jobs:
           path: dist/
           retention-days: 7
 
+  # Expose whether the Firebase deploy secret exists, so deploy jobs can be
+  # *skipped* (green) rather than *failed* (red) until it's configured.
+  config:
+    name: Resolve deploy config
+    runs-on: ubuntu-latest
+    outputs:
+      can-deploy: ${{ steps.check.outputs.can-deploy }}
+    steps:
+      - id: check
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$SA" ]; then
+            echo "can-deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "can-deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::FIREBASE_SERVICE_ACCOUNT secret not set — skipping deploy."
+          fi
+
   deploy-live:
     name: Deploy to Firebase (live)
     runs-on: ubuntu-latest
-    needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, config]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.config.outputs.can-deploy == 'true'
     steps:
       - uses: actions/checkout@v4
       - name: Download production build
@@ -100,9 +119,9 @@ jobs:
   deploy-preview:
     name: Deploy PR preview
     runs-on: ubuntu-latest
-    needs: build
-    # Skip forked PRs: they cannot read the deploy secret.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [build, config]
+    # Skip forked PRs (no secret access) and skip until the secret is configured.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.config.outputs.can-deploy == 'true'
     steps:
       - uses: actions/checkout@v4
       - name: Download production build
