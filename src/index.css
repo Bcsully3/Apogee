@@ -1,0 +1,109 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: #05080f;
+  color: #e6edf6;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+/* Starfield + grid backdrop for non-3D pages */
+.bg-mission {
+  background-color: #05080f;
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(56, 225, 255, 0.06), transparent 40%),
+    radial-gradient(circle at 80% 0%, rgba(255, 181, 71, 0.05), transparent 35%),
+    linear-gradient(rgba(56, 225, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 225, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+
+/* Thin scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #080d18;
+}
+::-webkit-scrollbar-thumb {
+  background: #1a263f;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #243456;
+}
+
+/* Reusable glass panel */
+.panel {
+  background: rgba(12, 19, 34, 0.72);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 225, 255, 0.14);
+  border-radius: 14px;
+}
+
+.panel-hairline {
+  border: 1px solid rgba(56, 225, 255, 0.1);
+}
+
+/* Telemetry label styling */
+.tlm-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(120, 160, 200, 0.7);
+}
+
+.tlm-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Corner ticks for HUD frames */
+.hud-frame {
+  position: relative;
+}
+.hud-frame::before,
+.hud-frame::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: rgba(56, 225, 255, 0.5);
+  border-style: solid;
+}
+.hud-frame::before {
+  top: -1px;
+  left: -1px;
+  border-width: 1px 0 0 1px;
+}
+.hud-frame::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 1px 1px 0;
+}
+
+.text-glow {
+  text-shadow: 0 0 18px rgba(56, 225, 255, 0.45);
+}
+
+.grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 0);
+  background-size: 3px 3px;
+}
