@@ -103,22 +103,37 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.config.outputs.can-deploy == 'true'
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
       - name: Download production build
         uses: actions/download-artifact@v4
         with:
           name: dist
           path: dist
+      # Deploy directly with the service account rather than the action, so we
+      # can tolerate one benign failure mode: GitHub runners intermittently get
+      # a "premature close" on googleapis responses, which makes firebase-tools
+      # retry the (already-successful) release and hit a 400 "version is already
+      # the current active version". The deploy has in fact succeeded, so we
+      # treat that specific error as success.
       - name: Deploy to live channel
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ env.FIREBASE_PROJECT_ID }}
-          channelId: live
-          # Pin a recent firebase-tools: older versions fail the release on a
-          # benign retry ("version is already the current active version") when
-          # the runner's connection to googleapis flakes mid-release.
-          firebaseToolsVersion: latest
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          set +e
+          out=$(npx -y firebase-tools@latest deploy --only hosting \
+                  --project "$FIREBASE_PROJECT_ID" --non-interactive 2>&1)
+          code=$?
+          printf '%s\n' "$out"
+          rm -f "$RUNNER_TEMP/sa.json"
+          if [ "$code" -ne 0 ] && printf '%s' "$out" | grep -q "is the current active version"; then
+            echo "::notice::Live deploy succeeded; ignoring benign 'already active version' on release retry."
+            exit 0
+          fi
+          exit "$code"
 
   deploy-preview:
     name: Deploy PR preview
