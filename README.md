@@ -144,16 +144,16 @@ npm run preview    # serve the production build
 ## Deployment
 
 Hosted on **Firebase Hosting** (global CDN, atomic deploys, per-PR preview channels) at
-project `apogee-satcom`. Manual deploy:
+project `apogee-satcom` → **https://apogee-satcom.web.app**. Every merge to `main`
+auto-deploys via CI using a dedicated, least-privilege service account stored in the
+`FIREBASE_SERVICE_ACCOUNT` repository secret. Manual deploy:
 
 ```bash
 npm run build && npx firebase deploy --only hosting
 ```
 
-For the CI to deploy automatically, add a service-account key as the GitHub Actions secret
-`FIREBASE_SERVICE_ACCOUNT` (a repo admin runs `firebase init hosting:github`, or sets the
-secret manually). Until then, `quality`/`build`/smoke-test still run on every push and PR;
-only the deploy jobs are skipped without the secret.
+The deploy jobs gracefully **skip** (rather than fail) if that secret is absent — so a fork
+still gets the full `quality` / `build` / smoke-test pipeline without deploy access.
 
 > The hosting target is swappable — the CI build produces a plain static `dist/`, so Vercel,
 > Netlify, Cloudflare Pages, or S3+CloudFront would each take a one-line change to the deploy
