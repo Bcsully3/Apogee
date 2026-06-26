@@ -115,6 +115,10 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ env.FIREBASE_PROJECT_ID }}
           channelId: live
+          # Pin a recent firebase-tools: older versions fail the release on a
+          # benign retry ("version is already the current active version") when
+          # the runner's connection to googleapis flakes mid-release.
+          firebaseToolsVersion: latest
 
   deploy-preview:
     name: Deploy PR preview
@@ -135,3 +139,4 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ env.FIREBASE_PROJECT_ID }}
+          firebaseToolsVersion: latest
