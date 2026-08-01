@@ -5,10 +5,10 @@ import * as THREE from 'three'
 import { Earth, SUN_DIRECTION } from './Earth'
 import { EARTH_RADIUS, latLonToVec3 } from './sceneConfig'
 import { PostFX } from './effects'
+import { focusPose, MIN_ORBIT_DISTANCE, MAX_ORBIT_DISTANCE, TRACK_FOV } from './trackCamera'
 import { propagateGeo, GROUP_META, type TrackedSat, type GeoPosition } from '../lib/tle'
 
 const EARTH_KM = 6371
-const WORLD_UP = new THREE.Vector3(0, 1, 0)
 
 function scenePos(lat: number, lon: number, altKm: number, target?: THREE.Vector3) {
   const r = EARTH_RADIUS * ((EARTH_KM + altKm) / EARTH_KM)
@@ -94,23 +94,11 @@ function SatField({
     }
     if (geomRef.current) geomRef.current.attributes.position.needsUpdate = true
 
-    // Smoothly frame the selected satellite once its position is known.
+    // Smoothly frame the selected satellite once its position is known. The
+    // look-at target stays at Earth centre so dragging always orbits the globe.
     if (pendingFocus.current && haveSelPos && controls.current) {
-      const r = selPos.length()
-      const n = selPos.clone().normalize()
-      let tangent = new THREE.Vector3().crossVectors(n, WORLD_UP)
-      if (tangent.lengthSq() < 1e-4) tangent.set(1, 0, 0)
-      tangent.normalize()
-      // Sit outward from the satellite looking back toward Earth, so the globe
-      // stays in the background for context (even for distant GEO objects).
-      // A small tangential/vertical offset gives a 3/4 view rather than head-on.
-      const dist = THREE.MathUtils.clamp(r * 0.32, 2.2, 5.5)
-      const cam = selPos
-        .clone()
-        .add(n.clone().multiplyScalar(dist * 0.95))
-        .add(tangent.multiplyScalar(dist * 0.35))
-        .add(WORLD_UP.clone().multiplyScalar(dist * 0.25))
-      controls.current.setLookAt(cam.x, cam.y, cam.z, selPos.x, selPos.y, selPos.z, true)
+      const { position, target } = focusPose(selPos)
+      controls.current.setLookAt(position.x, position.y, position.z, target.x, target.y, target.z, true)
       pendingFocus.current = false
     }
 
@@ -179,7 +167,7 @@ export const TrackGlobe = memo(function TrackGlobe({
   return (
     <Canvas
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
-      camera={{ position: [0, 2.5, 8], fov: 40, near: 0.1, far: 200 }}
+      camera={{ position: [0, 2.5, 8], fov: TRACK_FOV, near: 0.1, far: 200 }}
       dpr={[1, 2]}
     >
       <color attach="background" args={['#05080f']} />
@@ -189,7 +177,13 @@ export const TrackGlobe = memo(function TrackGlobe({
       <hemisphereLight color="#9fc6ff" groundColor="#0a0f1a" intensity={0.25} />
       <Earth rotate={false} />
       <SatField sats={sats} selected={selected} speed={speed} onTelemetry={onTelemetry} controls={controls} />
-      <CameraControls ref={controls} makeDefault minDistance={1.5} maxDistance={30} smoothTime={0.6} />
+      <CameraControls
+        ref={controls}
+        makeDefault
+        minDistance={MIN_ORBIT_DISTANCE}
+        maxDistance={MAX_ORBIT_DISTANCE}
+        smoothTime={0.6}
+      />
       <PostFX intensity={0.8} threshold={0.6} />
     </Canvas>
   )
