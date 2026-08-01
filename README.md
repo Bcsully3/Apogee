@@ -1,7 +1,7 @@
 # Apogee — SATCOM Flight School
 
 [![CI](https://github.com/Bcsully3/Apogee/actions/workflows/ci.yml/badge.svg)](https://github.com/Bcsully3/Apogee/actions/workflows/ci.yml)
-&nbsp;**[▶ Live demo](https://apogee-satcom.web.app)**
+&nbsp;**[▶ Live demo](https://apogee-learner.web.app)**
 
 An interactive, visually-driven learning experience for **satellite communications,
 orbital mechanics, the RF link budget, spectrum, ground-station passes, and live orbit
@@ -144,13 +144,19 @@ npm run preview    # serve the production build
 ## Deployment
 
 Hosted on **Firebase Hosting** (global CDN, atomic deploys, per-PR preview channels) at
-project `apogee-satcom` → **https://apogee-satcom.web.app**. Every merge to `main`
+project `apogee-satcom` → **https://apogee-learner.web.app**. Every merge to `main`
 auto-deploys via CI using a dedicated, least-privilege service account stored in the
 `FIREBASE_SERVICE_ACCOUNT` repository secret. Manual deploy:
 
 ```bash
-npm run build && npx firebase deploy --only hosting
+npm run deploy           # typecheck -> tests -> build -> route smoke test -> live
+npm run deploy:preview   # same gates, but to an ephemeral preview channel
 ```
+
+`scripts/deploy.sh` runs the same gates as CI, so a manual deploy can't ship
+something the pipeline would reject. It reads the project from `.firebaserc` and
+the hosting site from `firebase.json`, so retargeting needs no edit to the script.
+Pass `--skip-checks` to build and ship without the gates.
 
 The deploy jobs gracefully **skip** (rather than fail) if that secret is absent — so a fork
 still gets the full `quality` / `build` / smoke-test pipeline without deploy access.
