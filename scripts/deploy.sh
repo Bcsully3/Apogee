@@ -49,8 +49,9 @@ step() { printf '\n\033[36m==>\033[0m %s\n' "$1"; }
 
 # Project comes from .firebaserc, hosting site from firebase.json — single
 # source of truth, so this script needs no editing when either changes.
-PROJECT="$(node -p "require('./.firebaserc').projects.default")"
-SITE="$(node -p "require('./firebase.json').hosting.site || require('./.firebaserc').projects.default")"
+read_json() { node -p "JSON.parse(require('fs').readFileSync('$1','utf8'))$2"; }
+PROJECT="$(read_json .firebaserc .projects.default)"
+SITE="$(read_json firebase.json ".hosting.site || '$PROJECT'")"
 
 step "Target: project '$PROJECT', site '$SITE'"
 
