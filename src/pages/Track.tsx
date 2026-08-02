@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { TrackGlobe } from '../three/TrackGlobe'
 import { CanvasLoader } from '../components/ui'
 import {
@@ -30,6 +30,7 @@ export function Track() {
   const [selected, setSelected] = useState<number | null>(null)
   const [speed, setSpeed] = useState(60)
   const [tlm, setTlm] = useState<{ time: Date; geo: GeoPosition | null }>({ time: new Date(), geo: null })
+  const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let alive = true
@@ -47,6 +48,14 @@ export function Track() {
   }, [])
 
   const onTelemetry = useCallback((t: { time: Date; geo: GeoPosition | null }) => setTlm(t), [])
+  const onSelect = useCallback((i: number) => setSelected(i), [])
+
+  // Selecting a dot on the globe should reveal that entry in the list, which
+  // may be scrolled far out of view.
+  useEffect(() => {
+    if (selected === null) return
+    listRef.current?.querySelector<HTMLElement>(`[data-sat="${selected}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
 
   const grouped = (Object.keys(GROUP_META) as SatGroup[]).map((g) => ({
     group: g,
@@ -63,7 +72,13 @@ export function Track() {
           <CanvasLoader />
         ) : (
           <Suspense fallback={<CanvasLoader />}>
-            <TrackGlobe sats={sats} selected={selected} speed={speed} onTelemetry={onTelemetry} />
+            <TrackGlobe
+              sats={sats}
+              selected={selected}
+              speed={speed}
+              onTelemetry={onTelemetry}
+              onSelect={onSelect}
+            />
           </Suspense>
         )}
 
@@ -130,7 +145,7 @@ export function Track() {
         )}
 
         {/* list */}
-        <div className="flex-1 overflow-y-auto p-3">
+        <div ref={listRef} className="flex-1 overflow-y-auto p-3">
           {grouped.map(
             ({ group, items }) =>
               items.length > 0 && (
@@ -144,6 +159,7 @@ export function Track() {
                     {items.map(({ s, i }) => (
                       <button
                         key={i}
+                        data-sat={i}
                         onClick={() => setSelected(i)}
                         className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left font-mono text-xs transition-colors ${
                           selected === i ? 'bg-cyan-glow/15 text-cyan-glow' : 'text-slate-400 hover:bg-space-700/60'

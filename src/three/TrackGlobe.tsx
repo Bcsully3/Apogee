@@ -1,11 +1,12 @@
 import { useRef, useMemo, useEffect, memo } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CameraControls, Stars, Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { Earth, SUN_DIRECTION } from './Earth'
 import { EARTH_RADIUS, latLonToVec3 } from './sceneConfig'
 import { PostFX } from './effects'
 import { focusPose, MIN_ORBIT_DISTANCE, MAX_ORBIT_DISTANCE, TRACK_FOV } from './trackCamera'
+import { pickSatellite } from './pickSatellite'
 import { propagateGeo, GROUP_META, type TrackedSat, type GeoPosition } from '../lib/tle'
 
 const EARTH_KM = 6371
@@ -20,17 +21,22 @@ function scenePos(lat: number, lon: number, altKm: number, target?: THREE.Vector
   return v
 }
 
+/** How far the pointer may travel between down and up and still count as a click. */
+const DRAG_SLOP_PX = 5
+
 function SatField({
   sats,
   selected,
   speed,
   onTelemetry,
+  onSelect,
   controls,
 }: {
   sats: TrackedSat[]
   selected: number | null
   speed: number
   onTelemetry: (t: { time: Date; geo: GeoPosition | null }) => void
+  onSelect: (index: number) => void
   controls: React.RefObject<CameraControls | null>
 }) {
   const geomRef = useRef<THREE.BufferGeometry>(null)
@@ -40,6 +46,7 @@ function SatField({
   const pendingFocus = useRef<boolean>(false)
   const tmp = useMemo(() => new THREE.Vector3(), [])
   const selPos = useMemo(() => new THREE.Vector3(), [])
+  const { camera, gl, size } = useThree()
 
   const { positions, colors } = useMemo(() => {
     return {
@@ -65,6 +72,52 @@ function SatField({
   useEffect(() => {
     if (selected !== null) pendingFocus.current = true
   }, [selected])
+
+  // Click a dot to select it, exactly like clicking its name in the sidebar.
+  // Handled on the canvas element rather than via an r3f object handler: the
+  // dots are drawn at a constant screen size, which a world-space raycaster
+  // threshold can't model, so picking is done in screen space instead.
+  useEffect(() => {
+    const el = gl.domElement
+    const args = () => ({ positions, count: sats.length, camera, size })
+    const local = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect()
+      return { x: e.clientX - r.left, y: e.clientY - r.top }
+    }
+
+    let downAt: { x: number; y: number } | null = null
+
+    const onDown = (e: PointerEvent) => {
+      downAt = e.button === 0 ? local(e) : null
+    }
+
+    const onUp = (e: PointerEvent) => {
+      const start = downAt
+      downAt = null
+      if (!start) return
+      const at = local(e)
+      // A drag is an orbit, not a selection.
+      if (Math.hypot(at.x - start.x, at.y - start.y) > DRAG_SLOP_PX) return
+      const hit = pickSatellite({ ...args(), pointer: at })
+      if (hit !== null) onSelect(hit)
+    }
+
+    // Hover feedback so the dots read as clickable.
+    const onMove = (e: PointerEvent) => {
+      if (downAt) return
+      el.style.cursor = pickSatellite({ ...args(), pointer: local(e) }) !== null ? 'pointer' : ''
+    }
+
+    el.addEventListener('pointerdown', onDown)
+    el.addEventListener('pointerup', onUp)
+    el.addEventListener('pointermove', onMove)
+    return () => {
+      el.removeEventListener('pointerdown', onDown)
+      el.removeEventListener('pointerup', onUp)
+      el.removeEventListener('pointermove', onMove)
+      el.style.cursor = ''
+    }
+  }, [gl, camera, size, positions, sats.length, onSelect])
 
   useFrame((_, delta) => {
     simTime.current += delta * 1000 * speed
@@ -157,11 +210,13 @@ export const TrackGlobe = memo(function TrackGlobe({
   selected,
   speed,
   onTelemetry,
+  onSelect,
 }: {
   sats: TrackedSat[]
   selected: number | null
   speed: number
   onTelemetry: (t: { time: Date; geo: GeoPosition | null }) => void
+  onSelect: (index: number) => void
 }) {
   const controls = useRef<CameraControls>(null)
   return (
@@ -176,7 +231,14 @@ export const TrackGlobe = memo(function TrackGlobe({
       <ambientLight intensity={0.2} />
       <hemisphereLight color="#9fc6ff" groundColor="#0a0f1a" intensity={0.25} />
       <Earth rotate={false} />
-      <SatField sats={sats} selected={selected} speed={speed} onTelemetry={onTelemetry} controls={controls} />
+      <SatField
+        sats={sats}
+        selected={selected}
+        speed={speed}
+        onTelemetry={onTelemetry}
+        onSelect={onSelect}
+        controls={controls}
+      />
       <CameraControls
         ref={controls}
         makeDefault
